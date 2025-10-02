@@ -1,6 +1,7 @@
 """
 ppo_minlink.py
 PPO for multi-binary actions (minLink). Safe save/load and shape-correct losses.
+Fixed to match baseline paper parameters (Table I).
 """
 
 from dataclasses import dataclass
@@ -11,7 +12,7 @@ from torch.distributions import Bernoulli
 
 
 # ------------------------- Models -------------------------
-# MLP with 2 hidden layers
+# MLP with 2 hidden layers (matching paper architecture)
 def mlp(in_dim: int, hidden: int = 64, out_dim: int = 1) -> nn.Sequential:
     return nn.Sequential(
         nn.Linear(in_dim, hidden), nn.Tanh(),
@@ -26,7 +27,7 @@ class ActorCritic(nn.Module):
         self.actor = mlp(state_dim, 64, action_dim)   # logits for Bernoulli per dim
         self.critic = mlp(state_dim, 64, 1)           # scalar value
 
-    def policy_logits(self, x: torch.Tensor) -> torch.Tensor:#
+    def policy_logits(self, x: torch.Tensor) -> torch.Tensor:
         return self.actor(x)
 
     def value(self, x: torch.Tensor) -> torch.Tensor:
@@ -38,13 +39,13 @@ class ActorCritic(nn.Module):
 
 @dataclass
 class PPOConfig:
-    lr: float = 3e-4            # learning rate
-    gamma: float = 0.0          # single-step episodes => 0
-    gae_lambda: float = 1.0     # single-step => 1
-    clip_eps: float = 0.2       # PPO clip parameter
-    epochs: int = 10            # number of epochs per update
-    batch_size: int = 256      # minibatch size
-    max_grad_norm: float = 0.5  # gradient clipping
+    lr: float = 0.0003          # Learning rate from paper Table I
+    gamma: float = 0.99         # Discount factor from paper Table I (NOT 0!)
+    gae_lambda: float = 0.95    # GAE λ from paper Table I (NOT 1!)
+    clip_eps: float = 0.2       # PPO clip ε from paper Table I
+    epochs: int = 10            # Number of epochs E from paper Table I
+    batch_size: int = 64        # Batch size B from paper Table I
+    max_grad_norm: float = 0.5  # Gradient clipping
     device: str = "cpu"       
 
 
@@ -143,11 +144,11 @@ class PPOAgent:
         # cfg is optional to restore; we keep current runtime cfg.
 
 
-# ------------------------- GAE (single-step friendly) -------------------------
+# ------------------------- GAE (using paper parameters) -------------------------
 
-def compute_gae(rews, vals, gamma: float = 0.0, lmbda: float = 1.0):
+def compute_gae(rews, vals, gamma: float = 0.99, lmbda: float = 0.95):
     """
-    Generic GAE; for single-step episodes use gamma=0, lambda=1 (default here).
+    GAE with paper parameters (Table I): gamma=0.99, lambda=0.95
     Inputs are Python lists/np.arrays of length T.
     Returns (adv, ret) as np.float32 arrays of shape [T].
     """

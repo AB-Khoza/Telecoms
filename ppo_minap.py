@@ -2,6 +2,7 @@
 ppo_minap.py
 PPO for multi-binary actions where the action is the AP on/off vector (length M).
 All active APs serve all users (association is broadcast column-wise).
+Fixed to match baseline paper parameters (Table I).
 """
 
 from dataclasses import dataclass
@@ -31,13 +32,13 @@ class ActorCritic(nn.Module):
 
 @dataclass
 class PPOConfig:
-    lr: float = 3e-4
-    gamma: float = 0.0          # single-step episodes
-    gae_lambda: float = 1.0
-    clip_eps: float = 0.2
-    epochs: int = 10
-    batch_size: int = 256
-    max_grad_norm: float = 0.5
+    lr: float = 0.0003          # Learning rate from paper Table I
+    gamma: float = 0.99         # Discount factor from paper Table I
+    gae_lambda: float = 0.95    # GAE λ from paper Table I
+    clip_eps: float = 0.2       # PPO clip ε from paper Table I
+    epochs: int = 10            # Number of epochs E from paper Table I
+    batch_size: int = 64        # Batch size B from paper Table I
+    max_grad_norm: float = 0.5  # Gradient clipping
     device: str = "cpu"
 
 
@@ -89,7 +90,10 @@ class PPOAPAgent:
             self.opt.step()
 
 
-def compute_gae(rews, vals, gamma=0.0, lmbda=1.0):
+def compute_gae(rews, vals, gamma=0.99, lmbda=0.95):
+    """
+    GAE with paper parameters (Table I): gamma=0.99, lambda=0.95
+    """
     import numpy as np
     rews = np.asarray(rews, dtype=np.float32)
     vals = np.asarray(vals, dtype=np.float32).reshape(-1)
